@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f0f11">
+<meta name="description" content="사각형 치수 계산기 - 가로/세로/대각선/비율 자동 계산">
+<title>Rect Calc</title>
+<link rel="manifest" id="manifest-link">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0f0f11;
+    --surface: #18181c;
+    --surface2: #222228;
+    --border: #2e2e38;
+    --border2: #3e3e50;
+    --text: #e8e8f0;
+    --text2: #8888a0;
+    --text3: #55556a;
+    --amber: #f5a623;
+    --amber-dim: #7a5312;
+    --amber-glow: rgba(245,166,35,0.12);
+    --green: #4ade80;
+    --green-dim: #14532d;
+    --blue: #60a5fa;
+    --blue-dim: #1e3a5f;
+    --red: #f87171;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0 0 60px;
+  }
+
+  header {
+    padding: 20px 20px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+  }
+
+  .logo {
+    width: 36px; height: 36px;
+    background: var(--amber);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .logo svg { width: 20px; height: 20px; }
+
+  header h1 {
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: -0.3px;
+    color: var(--text);
+  }
+
+  header p {
+    font-size: 12px;
+    color: var(--text2);
+    margin-top: 1px;
+  }
+
+  .container { max-width: 500px; margin: 0 auto; padding: 0 16px; }
+
+  .unit-tabs {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 4px;
+    gap: 4px;
+    margin-bottom: 20px;
+  }
+
+  .unit-tab {
+    flex: 1;
+    padding: 8px;
+    text-align: center;
+    font-size: 13px;
+    font-family: 'Space Mono', monospace;
+    color: var(--text2);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s;
+    border: none;
+    background: transparent;
+    font-weight: 400;
+  }
+
+  .unit-tab.active {
+    background: var(--amber);
+    color: #0f0f11;
+    font-weight: 700;
+  }
+
+  .unit-tab:hover:not(.active) {
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  .fields-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .field-full { grid-column: 1 / -1; }
+
+  .field {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    position: relative;
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .field:focus-within { border-color: var(--amber); }
+  .field.has-value { border-color: var(--border2); }
+  .field.computed { border-color: var(--green-dim); background: rgba(74,222,128,0.04); }
+  .field.error { border-color: var(--red); }
+
+  .field-label {
+    font-size: 11px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .badge {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .badge-computed { background: var(--green-dim); color: var(--green); }
+  .badge-input { background: var(--blue-dim); color: var(--blue); }
+  .badge-error { background: rgba(248,113,113,0.15); color: var(--red); }
+
+  .field-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    caret-color: var(--amber);
+    padding: 0;
+    line-height: 1;
+  }
+
+  .field-input::placeholder { color: var(--text3); font-weight: 400; }
+  .field-input.computed-val { color: var(--green); }
+
+  .field-unit {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    font-size: 11px;
+    color: var(--text3);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .ratio-hint {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 4px;
+  }
+
+  .preview-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 12px;
+  }
+
+  .preview-label {
+    font-size: 11px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 16px;
+  }
+
+  #preview-svg { display: block; margin: 0 auto; }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    transition: all 0.15s;
+  }
+
+  .btn-clear {
+    background: var(--surface);
+    color: var(--text2);
+  }
+  .btn-clear:hover { background: var(--surface2); color: var(--text); }
+
+  .btn-swap {
+    background: var(--surface);
+    color: var(--text2);
+  }
+  .btn-swap:hover { background: var(--surface2); color: var(--amber); border-color: var(--amber-dim); }
+
+  .status-bar {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text2);
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .status-bar.ok { color: var(--green); border-color: var(--green-dim); background: rgba(74,222,128,0.04); }
+  .status-bar.warn { color: var(--amber); border-color: var(--amber-dim); }
+  .status-bar.err { color: var(--red); border-color: rgba(248,113,113,0.3); }
+
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-ok { background: var(--green); }
+  .dot-warn { background: var(--amber); }
+  .dot-err { background: var(--red); }
+  .dot-idle { background: var(--text3); }
+
+  .install-banner {
+    display: none;
+    position: fixed;
+    bottom: 16px; left: 16px; right: 16px;
+    background: var(--surface2);
+    border: 1px solid var(--amber-dim);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    z-index: 100;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .install-banner.show { display: flex; }
+  .install-banner p { font-size: 13px; color: var(--text); flex: 1; }
+  .install-banner p span { color: var(--amber); }
+
+  .btn-install {
+    padding: 8px 14px;
+    background: var(--amber);
+    color: #0f0f11;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .btn-dismiss {
+    background: transparent;
+    border: none;
+    color: var(--text2);
+    font-size: 18px;
+    cursor: pointer;
+    line-height: 1;
+    padding: 4px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2" y="5" width="16" height="10" rx="1" stroke="#0f0f11" stroke-width="1.5"/>
+      <line x1="2" y1="5" x2="18" y2="15" stroke="#0f0f11" stroke-width="1.5" stroke-dasharray="2 1.5"/>
+    </svg>
+  </div>
+  <div>
+    <h1>Rect Calc</h1>
+    <p>사각형 치수 자동 계산</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="unit-tabs">
+    <button class="unit-tab active" data-unit="mm">mm</button>
+    <button class="unit-tab" data-unit="cm">cm</button>
+    <button class="unit-tab" data-unit="in">인치</button>
+  </div>
+
+  <div class="fields-grid">
+    <div class="field" id="field-w">
+      <div class="field-label">가로 (W) <span class="badge" id="badge-w"></span></div>
+      <input class="field-input" id="input-w" type="number" min="0" placeholder="0.000" step="any">
+      <span class="field-unit" id="unit-w">mm</span>
+    </div>
+
+    <div class="field" id="field-h">
+      <div class="field-label">세로 (H) <span class="badge" id="badge-h"></span></div>
+      <input class="field-input" id="input-h" type="number" min="0" placeholder="0.000" step="any">
+      <span class="field-unit" id="unit-h">mm</span>
+    </div>
+
+    <div class="field" id="field-d">
+      <div class="field-label">대각선 (D) <span class="badge" id="badge-d"></span></div>
+      <input class="field-input" id="input-d" type="number" min="0" placeholder="0.000" step="any">
+      <span class="field-unit" id="unit-d">mm</span>
+    </div>
+
+    <div class="field" id="field-r">
+      <div class="field-label">비율 (W:H) <span class="badge" id="badge-r"></span></div>
+      <input class="field-input" id="input-r" type="text" placeholder="16:10" style="font-size:20px;">
+      <div class="ratio-hint">예: 16:9 · 4:3 · 1.78</div>
+    </div>
+  </div>
+
+  <div class="preview-wrap">
+    <div class="preview-label">미리보기</div>
+    <svg id="preview-svg" width="260" height="160" viewBox="0 0 260 160">
+      <rect id="prev-rect" x="20" y="20" width="220" height="120" rx="3"
+            fill="none" stroke="#2e2e38" stroke-width="1.5"/>
+      <line id="prev-diag" x1="20" y1="20" x2="240" y2="140"
+            stroke="#2e2e38" stroke-width="1" stroke-dasharray="4 3"/>
+      <text id="prev-w-label" x="130" y="155" text-anchor="middle" font-size="10"
+            font-family="Space Mono" fill="#55556a">—</text>
+      <text id="prev-h-label" x="8" y="82" text-anchor="middle" font-size="10"
+            font-family="Space Mono" fill="#55556a" transform="rotate(-90,8,82)">—</text>
+      <text id="prev-d-label" x="140" y="90" text-anchor="middle" font-size="10"
+            font-family="Space Mono" fill="#55556a" transform="rotate(28.6,140,90)">—</text>
+    </svg>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-swap" id="btn-swap">W ↔ H 교환</button>
+    <button class="btn btn-clear" id="btn-clear">전체 초기화</button>
+  </div>
+
+  <div class="status-bar" id="status-bar">
+    <span class="dot dot-idle" id="status-dot"></span>
+    <span id="status-text">가로, 세로, 대각선, 비율 중 2가지 이상 입력하세요</span>
+  </div>
+
+</div>
+
+<div class="install-banner" id="install-banner">
+  <p>홈 화면에 추가하면 <span>앱처럼</span> 사용할 수 있어요</p>
+  <button class="btn-install" id="btn-install">설치</button>
+  <button class="btn-dismiss" id="btn-dismiss">✕</button>
+</div>
+
+<script>
+const CONVERSIONS = { mm: 1, cm: 10, in: 25.4 };
+let currentUnit = 'mm';
+let deferredPrompt = null;
+let computedFields = new Set();
+
+const inputs = {
+  w: document.getElementById('input-w'),
+  h: document.getElementById('input-h'),
+  d: document.getElementById('input-d'),
+  r: document.getElementById('input-r'),
+};
+const fields = {
+  w: document.getElementById('field-w'),
+  h: document.getElementById('field-h'),
+  d: document.getElementById('field-d'),
+  r: document.getElementById('field-r'),
+};
+const badges = {
+  w: document.getElementById('badge-w'),
+  h: document.getElementById('badge-h'),
+  d: document.getElementById('badge-d'),
+  r: document.getElementById('badge-r'),
+};
+const units = {
+  w: document.getElementById('unit-w'),
+  h: document.getElementById('unit-h'),
+  d: document.getElementById('unit-d'),
+};
+
+function gcd(a, b) { return b < 0.0001 ? a : gcd(b, a % b); }
+
+function toRatioStr(w, h) {
+  const d = gcd(w, h);
+  const rw = Math.round(w / d), rh = Math.round(h / d);
+  if (rw > 200 || rh > 200) {
+    return (w / h).toFixed(4) + ':1';
+  }
+  return rw + ':' + rh;
+}
+
+function parseRatio(str) {
+  str = str.trim();
+  if (!str) return null;
+  if (str.includes(':')) {
+    const parts = str.split(':');
+    const rw = parseFloat(parts[0]), rh = parseFloat(parts[1]);
+    if (!isNaN(rw) && !isNaN(rh) && rw > 0 && rh > 0) return { rw, rh };
+  } else if (str.includes('/')) {
+    const parts = str.split('/');
+    const rw = parseFloat(parts[0]), rh = parseFloat(parts[1]);
+    if (!isNaN(rw) && !isNaN(rh) && rw > 0 && rh > 0) return { rw, rh };
+  } else {
+    const v = parseFloat(str);
+    if (!isNaN(v) && v > 0) return { rw: v, rh: 1 };
+  }
+  return null;
+}
+
+function toMM(val) { return val * CONVERSIONS[currentUnit]; }
+function fromMM(val) { return val / CONVERSIONS[currentUnit]; }
+function fmt(val) { return parseFloat(val.toFixed(3)).toString(); }
+
+function getVal(id) {
+  const v = parseFloat(inputs[id].value);
+  return isNaN(v) || v <= 0 ? null : v;
+}
+
+function setComputed(id, valMM) {
+  const v = fromMM(valMM);
+  inputs[id].value = fmt(v);
+  inputs[id].classList.add('computed-val');
+  fields[id].classList.add('computed');
+  fields[id].classList.remove('error');
+  badges[id].textContent = '자동';
+  badges[id].className = 'badge badge-computed';
+  computedFields.add(id);
+}
+
+function setComputedRatio(str) {
+  inputs.r.value = str;
+  inputs.r.classList.add('computed-val');
+  fields.r.classList.add('computed');
+  fields.r.classList.remove('error');
+  badges.r.textContent = '자동';
+  badges.r.className = 'badge badge-computed';
+  computedFields.add('r');
+}
+
+function clearComputed(id) {
+  if (!computedFields.has(id)) return;
+  inputs[id].value = '';
+  inputs[id].classList.remove('computed-val');
+  fields[id].classList.remove('computed', 'error');
+  badges[id].textContent = '';
+  computedFields.delete(id);
+}
+
+function markInput(id) {
+  if (!computedFields.has(id)) {
+    badges[id].textContent = '입력';
+    badges[id].className = 'badge badge-input';
+    fields[id].classList.remove('error', 'computed');
+    inputs[id].classList.remove('computed-val');
+  }
+}
+
+function setStatus(msg, type) {
+  const bar = document.getElementById('status-bar');
+  const dot = document.getElementById('status-dot');
+  const txt = document.getElementById('status-text');
+  bar.className = 'status-bar ' + (type || '');
+  dot.className = 'dot dot-' + (type === 'ok' ? 'ok' : type === 'err' ? 'err' : type === 'warn' ? 'warn' : 'idle');
+  txt.textContent = msg;
+}
+
+function updatePreview(wMM, hMM, dMM) {
+  const maxW = 220, maxH = 120;
+  let pw, ph;
+  if (wMM && hMM) {
+    const scale = Math.min(maxW / wMM, maxH / hMM);
+    pw = wMM * scale; ph = hMM * scale;
+  } else {
+    pw = maxW; ph = maxH;
+  }
+  const ox = (260 - pw) / 2, oy = (160 - ph) / 2;
+  const r = document.getElementById('prev-rect');
+  const diag = document.getElementById('prev-diag');
+  r.setAttribute('x', ox); r.setAttribute('y', oy);
+  r.setAttribute('width', pw); r.setAttribute('height', ph);
+  r.setAttribute('stroke', wMM && hMM ? '#f5a623' : '#2e2e38');
+  diag.setAttribute('x1', ox); diag.setAttribute('y1', oy);
+  diag.setAttribute('x2', ox + pw); diag.setAttribute('y2', oy + ph);
+  diag.setAttribute('stroke', dMM ? '#60a5fa' : '#2e2e38');
+
+  const u = currentUnit === 'in' ? '인치' : currentUnit;
+  const wl = document.getElementById('prev-w-label');
+  const hl = document.getElementById('prev-h-label');
+  const dl = document.getElementById('prev-d-label');
+  wl.setAttribute('x', ox + pw / 2);
+  wl.setAttribute('y', oy + ph + 15);
+  wl.textContent = wMM ? fmt(fromMM(wMM)) + u : '—';
+  hl.setAttribute('x', ox - 16);
+  hl.setAttribute('y', oy + ph / 2);
+  hl.setAttribute('transform', `rotate(-90,${ox - 16},${oy + ph / 2})`);
+  hl.textContent = hMM ? fmt(fromMM(hMM)) + u : '—';
+  const mx = ox + pw / 2, my = oy + ph / 2;
+  const angle = wMM && hMM ? Math.atan2(ph, pw) * 180 / Math.PI : 28.6;
+  dl.setAttribute('x', mx); dl.setAttribute('y', my - 8);
+  dl.setAttribute('transform', `rotate(${angle},${mx},${my - 8})`);
+  dl.textContent = dMM ? fmt(fromMM(dMM)) + u : '—';
+}
+
+function calculate() {
+  ['w','h','d'].forEach(id => {
+    if (!computedFields.has(id)) markInput(id);
+  });
+  if (!computedFields.has('r')) markInput('r');
+
+  const wInput = !computedFields.has('w') ? getVal('w') : null;
+  const hInput = !computedFields.has('h') ? getVal('h') : null;
+  const dInput = !computedFields.has('d') ? getVal('d') : null;
+  const rInput = !computedFields.has('r') ? parseRatio(inputs.r.value) : null;
+
+  const wMMinput = wInput ? toMM(wInput) : null;
+  const hMMinput = hInput ? toMM(hInput) : null;
+  const dMMinput = dInput ? toMM(dInput) : null;
+
+  const userHas = (id) => !computedFields.has(id) && (id === 'r' ? rInput !== null : getVal(id) !== null);
+  const count = ['w','h','d','r'].filter(userHas).length;
+
+  if (count < 2) {
+    ['w','h','d','r'].forEach(id => clearComputed(id));
+    setStatus('가로, 세로, 대각선, 비율 중 2가지 이상 입력하세요', '');
+    updatePreview(null, null, null);
+    return;
+  }
+
+  let wMM = wMMinput, hMM = hMMinput, dMM = dMMinput, r = rInput;
+  let solved = false;
+
+  if (userHas('d') && userHas('r') && !userHas('w') && !userHas('h')) {
+    const x = dMM / Math.sqrt(r.rw * r.rw + r.rh * r.rh);
+    wMM = r.rw * x; hMM = r.rh * x;
+    setComputed('w', wMM); setComputed('h', hMM);
+    dMM = dMMinput; solved = true;
+  } else if (userHas('w') && userHas('h') && !userHas('d') && !userHas('r')) {
+    dMM = Math.sqrt(wMM * wMM + hMM * hMM);
+    setComputed('d', dMM);
+    setComputedRatio(toRatioStr(wMM, hMM));
+    solved = true;
+  } else if (userHas('w') && userHas('d') && !userHas('h') && !userHas('r')) {
+    if (dMM <= wMM) { setStatus('대각선이 가로보다 커야 해요', 'err'); updatePreview(null,null,null); return; }
+    hMM = Math.sqrt(dMM * dMM - wMM * wMM);
+    setComputed('h', hMM);
+    setComputedRatio(toRatioStr(wMM, hMM));
+    solved = true;
+  } else if (userHas('h') && userHas('d') && !userHas('w') && !userHas('r')) {
+    if (dMM <= hMM) { setStatus('대각선이 세로보다 커야 해요', 'err'); updatePreview(null,null,null); return; }
+    wMM = Math.sqrt(dMM * dMM - hMM * hMM);
+    setComputed('w', wMM);
+    setComputedRatio(toRatioStr(wMM, hMM));
+    solved = true;
+  } else if (userHas('w') && userHas('r') && !userHas('h') && !userHas('d')) {
+    hMM = wMM * r.rh / r.rw;
+    dMM = Math.sqrt(wMM * wMM + hMM * hMM);
+    setComputed('h', hMM); setComputed('d', dMM);
+    solved = true;
+  } else if (userHas('h') && userHas('r') && !userHas('w') && !userHas('d')) {
+    wMM = hMM * r.rw / r.rh;
+    dMM = Math.sqrt(wMM * wMM + hMM * hMM);
+    setComputed('w', wMM); setComputed('d', dMM);
+    solved = true;
+  } else if (userHas('w') && userHas('h') && userHas('d')) {
+    const calcD = Math.sqrt(wMM * wMM + hMM * hMM);
+    if (Math.abs(calcD - dMM) / dMM > 0.01) {
+      setStatus('입력값이 서로 맞지 않아요 (오차 ' + ((Math.abs(calcD - dMM) / dMM * 100).toFixed(1)) + '%)', 'warn');
+    } else {
+      if (!userHas('r')) setComputedRatio(toRatioStr(wMM, hMM));
+      setStatus('계산 완료', 'ok'); solved = true;
+    }
+  } else if (userHas('w') && userHas('h') && userHas('r')) {
+    const ratio = r.rw / r.rh, actual = wMM / hMM;
+    if (Math.abs(ratio - actual) / ratio > 0.01) {
+      setStatus('비율이 맞지 않아요', 'warn');
+    } else {
+      dMM = Math.sqrt(wMM * wMM + hMM * hMM);
+      if (!userHas('d')) setComputed('d', dMM);
+      setStatus('계산 완료', 'ok'); solved = true;
+    }
+  } else {
+    setStatus('조합이 계산 가능하지 않아요. 다른 조합을 입력해보세요', 'warn');
+    updatePreview(wMM, hMM, dMM);
+    return;
+  }
+
+  if (solved) {
+    const finalD = dMM || Math.sqrt((wMM||0) ** 2 + (hMM||0) ** 2);
+    setStatus('계산 완료 — ' + (currentUnit === 'in' ? '인치' : currentUnit) + ' 기준', 'ok');
+    updatePreview(wMM, hMM, finalD);
+  }
+}
+
+['w','h','d'].forEach(id => {
+  inputs[id].addEventListener('input', () => {
+    if (computedFields.has(id)) {
+      computedFields.delete(id);
+      inputs[id].classList.remove('computed-val');
+      fields[id].classList.remove('computed');
+    }
+    ['w','h','d','r'].filter(x => x !== id).forEach(clearComputed);
+    calculate();
+  });
+});
+
+inputs.r.addEventListener('input', () => {
+  if (computedFields.has('r')) {
+    computedFields.delete('r');
+    inputs.r.classList.remove('computed-val');
+    fields.r.classList.remove('computed');
+  }
+  ['w','h','d'].forEach(clearComputed);
+  calculate();
+});
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+  computedFields.clear();
+  ['w','h','d','r'].forEach(id => {
+    inputs[id].value = '';
+    inputs[id].classList.remove('computed-val');
+    fields[id].classList.remove('computed','error');
+    badges[id].textContent = '';
+  });
+  setStatus('가로, 세로, 대각선, 비율 중 2가지 이상 입력하세요', '');
+  updatePreview(null, null, null);
+});
+
+document.getElementById('btn-swap').addEventListener('click', () => {
+  const wv = inputs.w.value, hv = inputs.h.value;
+  const wComp = computedFields.has('w'), hComp = computedFields.has('h');
+  computedFields.delete('w'); computedFields.delete('h');
+  inputs.w.value = hv; inputs.h.value = wv;
+  inputs.w.classList.remove('computed-val'); inputs.h.classList.remove('computed-val');
+  fields.w.classList.remove('computed'); fields.h.classList.remove('computed');
+  ['d','r'].forEach(clearComputed);
+  calculate();
+});
+
+document.querySelectorAll('.unit-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const newUnit = tab.dataset.unit;
+    if (newUnit === currentUnit) return;
+
+    const vals = {};
+    ['w','h','d'].forEach(id => {
+      const v = parseFloat(inputs[id].value);
+      vals[id] = isNaN(v) ? null : toMM(v);
+    });
+
+    document.querySelectorAll('.unit-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentUnit = newUnit;
+    const ul = currentUnit === 'in' ? '인치' : currentUnit;
+    ['w','h','d'].forEach(id => {
+      units[id].textContent = ul;
+      if (vals[id] !== null) inputs[id].value = fmt(fromMM(vals[id]));
+    });
+
+    calculate();
+  });
+});
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').classList.add('show');
+});
+
+document.getElementById('btn-install').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('install-banner').classList.remove('show');
+});
+
+document.getElementById('btn-dismiss').addEventListener('click', () => {
+  document.getElementById('install-banner').classList.remove('show');
+});
+
+const manifestData = {
+  name: 'Rect Calc',
+  short_name: 'RectCalc',
+  description: '사각형 치수 자동 계산기',
+  start_url: '.',
+  display: 'standalone',
+  background_color: '#0f0f11',
+  theme_color: '#0f0f11',
+  icons: [{
+    src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='24' fill='%23f5a623'/%3E%3Crect x='30' y='56' width='132' height='80' rx='6' fill='none' stroke='%230f0f11' stroke-width='10'/%3E%3Cline x1='30' y1='56' x2='162' y2='136' stroke='%230f0f11' stroke-width='8' stroke-dasharray='14 10'/%3E%3C/svg%3E",
+    sizes: '192x192',
+    type: 'image/svg+xml',
+    purpose: 'any maskable'
+  }]
+};
+const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
+const manifestURL = URL.createObjectURL(manifestBlob);
+document.getElementById('manifest-link').setAttribute('href', manifestURL);
+
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'rect-calc-v1';
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(['.'])));
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+    });
+  `;
+  const swBlob = new Blob([swCode], { type: 'application/javascript' });
+  const swURL = URL.createObjectURL(swBlob);
+  navigator.serviceWorker.register(swURL).catch(() => {});
+}
+
+updatePreview(null, null, null);
+</script>
+</body>
+</html>
